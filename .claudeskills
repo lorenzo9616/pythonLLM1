@@ -1,0 +1,5 @@
+- Build and modify the Streamlit RAG app (app.py)
+- Configure Docker services (Dockerfile, docker-compose.yml)
+- Manage Python dependencies (requirements.txt)
+- Update documentation (README.md)
+- Test locally with: docker compose up --build
