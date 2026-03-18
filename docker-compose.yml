@@ -29,6 +29,21 @@ services:
     #           count: all
     #           capabilities: [gpu]
 
+  # --- Arize Phoenix (LLM Observability) ---
+  # Collects and visualizes traces from LangChain operations.
+  # Dashboard: http://localhost:6006
+  # OTLP HTTP ingestion: port 6006 (/v1/traces)
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    ports:
+      - "6006:6006"   # UI + OTLP HTTP collector
+      - "4317:4317"   # OTLP gRPC (optional)
+    environment:
+      - PHOENIX_WORKING_DIR=/phoenix
+    volumes:
+      - phoenix_data:/phoenix
+    restart: unless-stopped
+
   # --- Streamlit App (Your Document Assistant) ---
   app:
     build: .
@@ -38,11 +53,14 @@ services:
       - QDRANT_HOST=qdrant
       - QDRANT_PORT=6333
       - OLLAMA_BASE_URL=http://ollama:11434
+      - PHOENIX_COLLECTOR_ENDPOINT=http://phoenix:6006
     depends_on:
       - qdrant
       - ollama
+      - phoenix
     restart: unless-stopped
 
 volumes:
   qdrant_data:
   ollama_data:
+  phoenix_data:

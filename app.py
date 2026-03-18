@@ -22,6 +22,33 @@ import tempfile
 import os
 
 # ---------------------------------------------------------------------------
+# LLM Observability — Arize Phoenix via OpenTelemetry
+# ---------------------------------------------------------------------------
+# Sends traces for every LangChain operation (retrieval, LLM calls, chains)
+# to a Phoenix collector running in Docker. View the dashboard at the
+# PHOENIX_COLLECTOR_ENDPOINT (default http://localhost:6006).
+# ---------------------------------------------------------------------------
+from openinference.instrumentation.langchain import LangChainInstrumentor
+from opentelemetry import trace as trace_api
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk import trace as trace_sdk
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+
+PHOENIX_COLLECTOR_ENDPOINT = os.getenv(
+    "PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006"
+)
+_phoenix_resource = Resource(attributes={"project.name": "document-assistant"})
+_tracer_provider = trace_sdk.TracerProvider(resource=_phoenix_resource)
+_tracer_provider.add_span_processor(
+    SimpleSpanProcessor(
+        OTLPSpanExporter(endpoint=f"{PHOENIX_COLLECTOR_ENDPOINT}/v1/traces")
+    )
+)
+trace_api.set_tracer_provider(_tracer_provider)
+LangChainInstrumentor().instrument(tracer_provider=_tracer_provider)
+
+# ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
 QDRANT_HOST = os.getenv("QDRANT_HOST", "localhost")
