@@ -38,6 +38,8 @@ services:
       - QDRANT_HOST=qdrant
       - QDRANT_PORT=6333
       - OLLAMA_BASE_URL=http://ollama:11434
+    volumes:
+      - ./pdf:/app/pdf   # Drop PDFs here — they'll be loaded automatically
     depends_on:
       - qdrant
       - ollama

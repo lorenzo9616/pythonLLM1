@@ -5,3 +5,6 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+
+# PDF folder contents — the folder itself is tracked via .gitkeep
+pdf/*.pdf

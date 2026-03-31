@@ -4,7 +4,7 @@ A simple, fully local application that lets you upload PDF documents and ask que
 
 ## What It Does
 
-1. **Upload PDFs** — Add documents to your personal digital library
+1. **Drop PDFs** — Place files in the `pdf/` folder or upload through the browser
 2. **Select documents** — Choose which files the assistant should read
 3. **Ask questions** — Get answers drawn directly from your selected documents
 
@@ -15,11 +15,11 @@ A simple, fully local application that lets you upload PDF documents and ask que
 | Frontend | Streamlit | Web-based user interface |
 | Vector Database | Qdrant | Stores and searches document content |
 | AI Models | Ollama (llama3 + nomic-embed-text) | Understands questions and generates answers |
-| Orchestration | LangChain | Connects all components together |
+| Orchestration | LangChain (LCEL) | Connects all components together |
 
 Everything runs locally via Docker — no API keys, no cloud services, no internet required after setup.
 
-## Hardware Expectations
+## Hardware Requirements
 
 | Resource | Minimum | Recommended |
 |----------|---------|-------------|
@@ -28,13 +28,13 @@ Everything runs locally via Docker — no API keys, no cloud services, no intern
 | CPU | 4 cores | 8+ cores |
 | GPU | Not required | NVIDIA GPU speeds up responses significantly |
 
-> **Note:** The llama3 model is ~4.7 GB. First-time setup will download ~6 GB total for both models.
+> **Note:** The llama3 model is ~4.7 GB. First-time setup downloads ~6 GB total.
 
 ## Setup & Installation
 
 ### Prerequisites
 
-- [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/install/) installed
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running
 - Git (to clone this repository)
 
 ### Step 1: Clone the Repository
@@ -57,21 +57,19 @@ This starts three services:
 
 ### Step 3: Pull the Required AI Models
 
-The Ollama container needs to download the AI models on first run. Execute these commands:
+Run once after first startup:
 
 ```bash
-# Pull the language model (~4.7 GB)
+# Language model (~4.7 GB)
 docker compose exec ollama ollama pull llama3
 
-# Pull the embedding model (~274 MB)
+# Embedding model (~274 MB)
 docker compose exec ollama ollama pull nomic-embed-text
 ```
 
-> **Tip:** This only needs to be done once. The models are stored in a Docker volume and persist across restarts.
+> Models are stored in a Docker volume and persist across restarts.
 
 ### Step 4: Open the App
-
-Open your browser and go to:
 
 ```
 http://localhost:8501
@@ -79,9 +77,19 @@ http://localhost:8501
 
 ## Usage
 
-1. **Add Documents** — Use the file uploader to add your PDF files
-2. **Select Scope** — Pick which documents the assistant should search through
-3. **Ask Away** — Type your question in the chat box and get answers from your documents
+### Adding Documents
+
+**Option A — Folder drop (recommended):**
+Copy any PDF into the `pdf/` folder in this directory. Refresh the app and it loads automatically.
+
+**Option B — Upload:**
+Use the file uploader in Step 1 of the app.
+
+### Asking Questions
+
+1. Select which documents to search (Step 2)
+2. Type your question in the chat box (Step 3)
+3. The assistant answers using only your selected documents and shows which file(s) the answer came from
 
 ## Stopping the App
 
@@ -89,7 +97,7 @@ http://localhost:8501
 docker compose down
 ```
 
-To also remove stored data (uploaded documents and models):
+To also delete all stored documents and models:
 
 ```bash
 docker compose down -v
@@ -97,26 +105,42 @@ docker compose down -v
 
 ## GPU Support (Optional)
 
-If you have an NVIDIA GPU and want faster responses:
+For faster responses with an NVIDIA GPU:
 
 1. Install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)
 2. Uncomment the GPU section in `docker-compose.yml` under the `ollama` service
 3. Restart: `docker compose up -d`
 
+## LangChain Architecture
+
+This app uses modern LangChain (LCEL-based) throughout:
+
+| Component | What it does |
+|-----------|-------------|
+| `SemanticChunker` | Splits PDFs at meaning boundaries instead of fixed character counts |
+| `MultiQueryRetriever` | Generates multiple phrasings of each question to improve search recall |
+| `create_history_aware_retriever` | Reformulates questions using chat history before searching |
+| `create_retrieval_chain` (LCEL) | Composes retrieval + answer generation (replaces legacy chain) |
+| `RunnableWithMessageHistory` | Manages conversation memory automatically |
+| `ChatOllama` | Uses Ollama's chat interface for proper system prompts and roles |
+
+See `scope.md` for full architecture details.
+
 ## Developer Notes
 
-- **Qdrant Dashboard:** Inspect stored vectors at `http://localhost:6333/dashboard`
-- **Metadata Filtering:** Each PDF chunk stores `source_filename` in its metadata. When users select specific documents, a Qdrant `MatchAny` filter restricts search to only those files. See comments in `app.py` for details.
-- **Architecture:** Streamlit app → LangChain → Ollama (embeddings + LLM) + Qdrant (vector search)
+- **Qdrant Dashboard:** `http://localhost:6333/dashboard`
+- **Metadata filtering:** Each chunk stores `source_filename`. Qdrant `MatchAny` filters restrict search to user-selected documents.
+- **PDF folder:** `./pdf/` on the host maps to `/app/pdf` inside the container
 
 ## Project Structure
 
 ```
-├── app.py                 # Main Streamlit application
-├── requirements.txt       # Python dependencies
-├── Dockerfile             # Container for the Streamlit app
-├── docker-compose.yml     # Orchestrates all services
-├── CLAUDE.md              # Project context for Claude Code
-├── .claudeskills          # Skills definition
-└── README.md              # This file
+├── app.py               # Streamlit app + LangChain LCEL orchestration
+├── requirements.txt     # Python dependencies
+├── Dockerfile           # Container for the Streamlit app
+├── docker-compose.yml   # Orchestrates all services
+├── pdf/                 # Drop PDFs here — auto-loaded on startup
+├── scope.md             # Architecture and feature scope
+├── CLAUDE.md            # Project context for Claude Code
+└── README.md            # This file
 ```
